@@ -81,6 +81,19 @@ try {
 		);
 	}
 
+	// CLI: --version reports the version from package.json
+	const expectedVersion = JSON.parse(
+		fs.readFileSync(path.join(root, 'package.json'), 'utf-8')
+	).version;
+	const versionOut = run('cli --version', [cliBundle, '--version']);
+	if (versionOut !== undefined) {
+		check(
+			`cli --version matches package.json (${expectedVersion})`,
+			versionOut.trim() === expectedVersion,
+			versionOut
+		);
+	}
+
 	// CLI: dry run with JSON output
 	const cliOut = run(
 		'cli --dry-run --json',
