@@ -2,6 +2,9 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
+  // Published to GitHub Pages as a project site.
+  site: 'https://7nohe.github.io',
+  base: '/confluence-md',
   integrations: [
     starlight({
       title: 'Confluence MD',
