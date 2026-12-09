@@ -10,29 +10,33 @@ export default defineConfig({
         root: { label: 'English', lang: 'en' },
         ja: { label: '日本語', lang: 'ja' },
       },
-      social: {
-        github: 'https://github.com/daiki/confluence-md',
-      },
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/7nohe/confluence-md',
+        },
+      ],
       sidebar: [
         {
           label: 'Getting Started',
           translations: { ja: 'はじめに' },
-          autogenerate: { directory: 'getting-started' },
+          items: [{ autogenerate: { directory: 'getting-started' } }],
         },
         {
           label: 'Guides',
           translations: { ja: 'ガイド' },
-          autogenerate: { directory: 'guides' },
+          items: [{ autogenerate: { directory: 'guides' } }],
         },
         {
           label: 'Reference',
           translations: { ja: 'リファレンス' },
-          autogenerate: { directory: 'reference' },
+          items: [{ autogenerate: { directory: 'reference' } }],
         },
         {
           label: 'Development',
           translations: { ja: '開発' },
-          autogenerate: { directory: 'development' },
+          items: [{ autogenerate: { directory: 'development' } }],
         },
       ],
     }),

@@ -10,6 +10,19 @@ updates:
       npm-minor-and-patch:
         update-types: [minor, patch]
 
+  # The documentation site (Astro/Starlight) has its own lockfile. It is not
+  # shipped with the Action or the npm package, so its updates use a chore
+  # prefix that does not trigger a release-please release.
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(docs)
+    groups:
+      docs-minor-and-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

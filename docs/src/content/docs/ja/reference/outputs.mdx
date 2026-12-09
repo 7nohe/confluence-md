@@ -22,7 +22,7 @@ Actionは後続のワークフローステップで使用できる複数の出�
 
 ```yaml
 steps:
-  - uses: daiki/confluence-md@v1
+  - uses: 7nohe/confluence-md@v0
     id: confluence
     with:
       confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
@@ -74,7 +74,7 @@ https://your-domain.atlassian.net/wiki/spaces/SPACE/pages/123456789/Page+Title
 ### Slack通知を送信
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   id: confluence
   with:
     # ... 入力
@@ -92,7 +92,7 @@ https://your-domain.atlassian.net/wiki/spaces/SPACE/pages/123456789/Page+Title
 ### サマリーを作成
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   id: confluence
   with:
     # ... 入力

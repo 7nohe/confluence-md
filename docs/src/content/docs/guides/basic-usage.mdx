@@ -10,7 +10,7 @@ description: Learn the fundamental patterns for using Confluence MD.
 The simplest use case - sync one Markdown file to one Confluence page:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     confluence_base_url: https://your-domain.atlassian.net
     email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -34,7 +34,7 @@ jobs:
           - docs/faq.md
     steps:
       - uses: actions/checkout@v4
-      - uses: daiki/confluence-md@v1
+      - uses: 7nohe/confluence-md@v0
         with:
           confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
           email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -59,7 +59,7 @@ on:
 Test your configuration without updating Confluence:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
     email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -75,7 +75,7 @@ This generates the Confluence storage format and outputs without making any API 
 By default, the action skips updates when content hasn't changed:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... other inputs
     skip_if_unchanged: 'true'  # This is the default
@@ -88,7 +88,7 @@ The action computes a SHA256 hash of the generated content and compares it with 
 You can override the page title without modifying the Confluence page settings:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... other inputs
     title_override: 'My Custom Title'
@@ -99,7 +99,7 @@ You can override the page title without modifying the Confluence page settings:
 Use GitHub **variables** for non-sensitive data and **secrets** for sensitive data:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}  # Variable
     email: ${{ secrets.CONFLUENCE_EMAIL }}                 # Secret

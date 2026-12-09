@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: daiki/confluence-md@v1
+      - uses: 7nohe/confluence-md@v0
         with:
           confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
           email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -67,7 +67,7 @@ Add the required secrets to your repository (see [Installation](/getting-started
 The action provides useful outputs you can use in subsequent steps:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   id: confluence
   with:
     confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
