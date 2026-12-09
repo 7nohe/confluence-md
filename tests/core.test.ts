@@ -4,12 +4,14 @@ import type { ActionInputs, PageTarget } from '../src/types';
 
 // Mock confluence modules
 vi.mock('../src/confluence/client', () => ({
-	ConfluenceClient: vi.fn().mockImplementation(() => ({
-		get: vi.fn(),
-		put: vi.fn(),
-		post: vi.fn(),
-		postMultipart: vi.fn(),
-	})),
+	ConfluenceClient: vi.fn(
+		class {
+			get = vi.fn();
+			put = vi.fn();
+			post = vi.fn();
+			postMultipart = vi.fn();
+		}
+	),
 }));
 
 vi.mock('../src/confluence/pages', () => ({

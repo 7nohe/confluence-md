@@ -2,6 +2,8 @@
  * Logger abstraction for both GitHub Actions and CLI environments
  */
 
+import * as core from '@actions/core';
+
 export interface Logger {
 	info(message: string): void;
 	debug(message: string): void;
@@ -34,9 +36,6 @@ export function getLogger(): Logger {
  * This is used in GitHub Actions context
  */
 export function createActionsLogger(): Logger {
-	// Dynamic import to avoid bundling @actions/core in CLI build
-	// eslint-disable-next-line @typescript-eslint/no-require-imports
-	const core = require('@actions/core');
 	return {
 		info: (msg: string) => core.info(msg),
 		debug: (msg: string) => core.debug(msg),

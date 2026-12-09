@@ -14,9 +14,11 @@ vi.mock('@actions/core', () => ({
 // Mock @actions/http-client for downloadImage
 const mockHttpGet = vi.fn();
 vi.mock('@actions/http-client', () => ({
-	HttpClient: vi.fn().mockImplementation(() => ({
-		get: mockHttpGet,
-	})),
+	HttpClient: vi.fn(
+		class {
+			get = mockHttpGet;
+		}
+	),
 }));
 
 // Mock fs

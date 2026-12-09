@@ -7,6 +7,14 @@ import {
 	setLogger,
 } from '../src/logger';
 
+vi.mock('@actions/core', () => ({
+	info: vi.fn(),
+	debug: vi.fn(),
+	warning: vi.fn(),
+	error: vi.fn(),
+	setSecret: vi.fn(),
+}));
+
 describe('logger.ts', () => {
 	describe('setLogger and getLogger', () => {
 		let originalLogger: Logger | undefined;
@@ -152,6 +160,41 @@ describe('logger.ts', () => {
 			expect(consoleLogSpy).not.toHaveBeenCalled();
 			expect(consoleWarnSpy).not.toHaveBeenCalled();
 			expect(consoleErrorSpy).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('createActionsLogger', () => {
+		// tests/setup.ts imports src/logger before vi.mock applies, so reload it
+		// to bind the mocked @actions/core.
+		async function load() {
+			vi.resetModules();
+			const core = await import('@actions/core');
+			const { createActionsLogger } = await import('../src/logger');
+			return { core, createActionsLogger };
+		}
+
+		it('should forward each log level to @actions/core', async () => {
+			const { core, createActionsLogger } = await load();
+			const logger = createActionsLogger();
+
+			logger.info('info message');
+			logger.debug('debug message');
+			logger.warning('warning message');
+			logger.error('error message');
+
+			expect(core.info).toHaveBeenCalledWith('info message');
+			expect(core.debug).toHaveBeenCalledWith('debug message');
+			expect(core.warning).toHaveBeenCalledWith('warning message');
+			expect(core.error).toHaveBeenCalledWith('error message');
+		});
+
+		it('should mask secrets via @actions/core', async () => {
+			const { core, createActionsLogger } = await load();
+			const logger = createActionsLogger();
+
+			logger.setSecret?.('super-secret');
+
+			expect(core.setSecret).toHaveBeenCalledWith('super-secret');
 		});
 	});
 });
