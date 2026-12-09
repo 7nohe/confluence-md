@@ -8,6 +8,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Command } from 'commander';
+import packageJson from '../package.json' with { type: 'json' };
 import { loadConfig } from './cli/config';
 import {
 	formatError,
@@ -48,7 +49,7 @@ const program = new Command();
 program
 	.name('confluence-md')
 	.description('Convert Markdown (GFM) to Confluence Cloud storage format and update a page')
-	.version('0.1.0')
+	.version(packageJson.version)
 	.argument('<source>', 'Markdown file or directory path')
 	.option('-u, --url <url>', 'Confluence base URL (or CONFLUENCE_BASE_URL env)')
 	.option('-e, --email <email>', 'Confluence account email (or CONFLUENCE_EMAIL env)')

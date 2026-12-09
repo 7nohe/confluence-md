@@ -9,6 +9,15 @@ updates:
       # major updates still arrive as individual PRs.
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 (the native port) drops the JS compiler API that
+      # @vercel/ncc compiles through; revisit once ncc supports it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Keep the Node types on the runtime's major (action.yml uses node24,
+      # engines requires >= 24) so newer-only APIs fail type checking.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
 
   # The documentation site (Astro/Starlight) has its own lockfile. It is not
   # shipped with the Action or the npm package, so its updates use a chore
