@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to
 Semantic Versioning.
 
+## [0.2.3](https://github.com/7nohe/confluence-md/compare/v0.2.2...v0.2.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** resolve dependency vulnerabilities and update CI actions ([2ce8b14](https://github.com/7nohe/confluence-md/commit/2ce8b140c00ffd322dc54388f28391a28221693d))
+* **deps:** upgrade @actions/core, @actions/http-client, minimatch and js-yaml to resolve vulnerabilities ([f850536](https://github.com/7nohe/confluence-md/commit/f85053664b7973c6bd2975605d562d41035de80b))
+
 ## [0.2.2](https://github.com/7nohe/confluence-md/compare/v0.2.1...v0.2.2) (2026-06-25)
 
 
