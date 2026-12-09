@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import yaml from 'js-yaml';
+import { load as parseYaml } from 'js-yaml';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cliBundle = path.join(root, 'dist/cli/index.js');
@@ -146,7 +146,7 @@ try {
 
 	// Action: dry run via INPUT_* env vars, outputs written to GITHUB_OUTPUT.
 	// The runner passes action.yml defaults as INPUT_* too, so mirror that here.
-	const actionYml = yaml.load(fs.readFileSync(path.join(root, 'action.yml'), 'utf-8'));
+	const actionYml = parseYaml(fs.readFileSync(path.join(root, 'action.yml'), 'utf-8'));
 	const defaultInputs = Object.fromEntries(
 		Object.entries(actionYml.inputs)
 			.filter(([, spec]) => spec.default !== undefined)

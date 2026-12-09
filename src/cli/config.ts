@@ -4,7 +4,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import yaml from 'js-yaml';
+import { load as parseYaml } from 'js-yaml';
 
 /**
  * Configuration file structure
@@ -65,7 +65,7 @@ function parseConfigFile(fullPath: string, filename: string): ConfigFile | null 
 			return JSON.parse(content) as ConfigFile;
 		}
 		// YAML parsing
-		return yaml.load(content) as ConfigFile;
+		return parseYaml(content) as ConfigFile;
 	} catch (error) {
 		console.error(
 			`Warning: Failed to parse config file ${filename}: ${
