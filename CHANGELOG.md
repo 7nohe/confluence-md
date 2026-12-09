@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to
 Semantic Versioning.
 
+## [0.2.4](https://github.com/7nohe/confluence-md/compare/v0.2.3...v0.2.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* **cli:** report the package version in --version ([aa5408b](https://github.com/7nohe/confluence-md/commit/aa5408bf85449429d82410f6d5e8c036e55b318d))
+* **cli:** report the package version in --version ([4c06113](https://github.com/7nohe/confluence-md/commit/4c0611333a6e86ee919b97db3adc0c65d06d7ebc))
+
 ## [0.2.3](https://github.com/7nohe/confluence-md/compare/v0.2.2...v0.2.3) (2026-12-09)
 
 
