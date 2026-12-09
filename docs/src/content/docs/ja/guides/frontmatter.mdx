@@ -22,7 +22,7 @@ confluence_page_id: 123456789
 デフォルトでは`confluence_page_id`を探しますが、カスタマイズ可能です：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... その他の入力
     frontmatter_page_id_key: 'page_id'
@@ -48,7 +48,7 @@ page_id: 123456789
 フォールバックの例：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... その他の入力
     page_id: '123456789'  # フロントマターがない場合のみ使用

@@ -22,7 +22,7 @@ Access outputs using the step's `id`:
 
 ```yaml
 steps:
-  - uses: daiki/confluence-md@v1
+  - uses: 7nohe/confluence-md@v0
     id: confluence
     with:
       confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
@@ -74,7 +74,7 @@ The first 16 characters of the SHA256 hash of the generated Confluence storage f
 ### Post Slack Notification
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   id: confluence
   with:
     # ... inputs
@@ -92,7 +92,7 @@ The first 16 characters of the SHA256 hash of the generated Confluence storage f
 ### Create Summary
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   id: confluence
   with:
     # ... inputs

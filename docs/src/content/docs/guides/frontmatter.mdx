@@ -22,7 +22,7 @@ confluence_page_id: 123456789
 By default, the action looks for `confluence_page_id`. You can customize this:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... other inputs
     frontmatter_page_id_key: 'page_id'
@@ -48,7 +48,7 @@ You can specify the page ID in two ways:
 Example with fallback:
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... other inputs
     page_id: '123456789'  # Used only if frontmatter is missing

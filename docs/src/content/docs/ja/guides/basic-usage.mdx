@@ -10,7 +10,7 @@ description: Confluence MDの基本的な使用パターンを学ぶ
 最もシンプルなユースケース - 1つのMarkdownファイルを1つのConfluenceページに同期：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     confluence_base_url: https://your-domain.atlassian.net
     email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -34,7 +34,7 @@ jobs:
           - docs/faq.md
     steps:
       - uses: actions/checkout@v4
-      - uses: daiki/confluence-md@v1
+      - uses: 7nohe/confluence-md@v0
         with:
           confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
           email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -59,7 +59,7 @@ on:
 Confluenceを更新せずに設定をテスト：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}
     email: ${{ secrets.CONFLUENCE_EMAIL }}
@@ -75,7 +75,7 @@ Confluenceストレージ形式を生成し、出力しますが、ページを�
 デフォルトでは、コンテンツが変更されていない場合は更新をスキップします：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... その他の入力
     skip_if_unchanged: 'true'  # これがデフォルト
@@ -88,7 +88,7 @@ Actionは生成されたコンテンツのSHA256ハッシュを計算し、既�
 Confluenceページの設定を変更せずにページタイトルを上書きできます：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     # ... その他の入力
     title_override: 'カスタムタイトル'
@@ -99,7 +99,7 @@ Confluenceページの設定を変更せずにページタイトルを上書き�
 非機密データにはGitHub **variables**を、機密データには**secrets**を使用：
 
 ```yaml
-- uses: daiki/confluence-md@v1
+- uses: 7nohe/confluence-md@v0
   with:
     confluence_base_url: ${{ vars.CONFLUENCE_BASE_URL }}  # Variable
     email: ${{ secrets.CONFLUENCE_EMAIL }}                 # Secret
