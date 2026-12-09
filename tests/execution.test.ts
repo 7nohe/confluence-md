@@ -189,6 +189,23 @@ describe('execution.ts', () => {
 				expect(resolve(['**/*.md'])).toEqual([]);
 			});
 
+			// minimatch 11 evaluates a negated extglob followed by more pattern the
+			// way bash extglob does: `!(public)` may match an empty prefix, so
+			// `!(public)*.md` also matches public-api.md. minimatch 10 kept
+			// public-api.md for the `**/` form, so excludes written that way now
+			// skip more files.
+			it('follows bash semantics for negated extglobs', () => {
+				expect(resolve(['**/!(intro)*.md'])).toEqual([]);
+				expect(resolve(['guide/!(intro).md'])).toEqual([
+					'docs/.hidden/secret.md',
+					'docs/draft/wip.md',
+					'docs/guide/deep/detail.md',
+					'docs/guide/intro.md',
+					'docs/index.md',
+					'docs/tmp/scratch.md',
+				]);
+			});
+
 			it('supports character classes and single-character wildcards', () => {
 				expect(resolve(['guide/[a-i]*.md', 'tm?/*.md'])).toEqual([
 					'docs/.hidden/secret.md',

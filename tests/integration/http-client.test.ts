@@ -82,7 +82,10 @@ describe('ConfluenceClient with real @actions/http-client', () => {
 		expect(req.method).toBe('GET');
 		expect(req.url).toBe('/wiki/api/v2/pages/123');
 		expect(req.headers.authorization).toBe(expectedAuth);
-		expect(req.headers['user-agent']).toBe('confluence-md-test/1.0');
+		// On GitHub Actions runners, http-client appends the orchestration ID.
+		expect(req.headers['user-agent']).toMatch(
+			/^confluence-md-test\/1\.0( actions_orchestration_id\/[a-z0-9_.-]+)?$/i
+		);
 		expect(req.headers.accept).toBe('application/json');
 	});
 
