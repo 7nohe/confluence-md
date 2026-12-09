@@ -119,6 +119,106 @@ describe('execution.ts', () => {
 
 			expect(files.map((f) => f.displayPath)).toEqual(['docs/page.md']);
 		});
+
+		describe('exclude pattern semantics', () => {
+			const docsDir = path.join(process.cwd(), 'docs');
+
+			// docs/
+			//   index.md
+			//   draft/wip.md
+			//   tmp/scratch.md
+			//   guide/intro.md
+			//   guide/deep/detail.md
+			//   .hidden/secret.md
+			beforeEach(() => {
+				const tree: Record<string, ReturnType<typeof createFileEntry>[]> = {
+					[docsDir]: [
+						createFileEntry('index.md'),
+						createDirectoryEntry('draft'),
+						createDirectoryEntry('tmp'),
+						createDirectoryEntry('guide'),
+						createDirectoryEntry('.hidden'),
+					],
+					[path.join(docsDir, 'draft')]: [createFileEntry('wip.md')],
+					[path.join(docsDir, 'tmp')]: [createFileEntry('scratch.md')],
+					[path.join(docsDir, 'guide')]: [
+						createFileEntry('intro.md'),
+						createDirectoryEntry('deep'),
+					],
+					[path.join(docsDir, 'guide', 'deep')]: [createFileEntry('detail.md')],
+					[path.join(docsDir, '.hidden')]: [createFileEntry('secret.md')],
+				};
+				vi.mocked(fs.readdirSync).mockImplementation(
+					(dirPath) => (tree[dirPath as string] ?? []) as never
+				);
+			});
+
+			const resolve = (exclude: string[]) =>
+				resolveMarkdownFiles(docsDir, exclude).map((f) => f.displayPath);
+
+			it('single star does not cross directory boundaries', () => {
+				expect(resolve(['*.md'])).toEqual([
+					'docs/.hidden/secret.md',
+					'docs/draft/wip.md',
+					'docs/guide/deep/detail.md',
+					'docs/guide/intro.md',
+					'docs/tmp/scratch.md',
+				]);
+			});
+
+			it('globstar matches nested directories', () => {
+				expect(resolve(['guide/**'])).toEqual([
+					'docs/.hidden/secret.md',
+					'docs/draft/wip.md',
+					'docs/index.md',
+					'docs/tmp/scratch.md',
+				]);
+			});
+
+			it('supports brace expansion', () => {
+				expect(resolve(['{draft,tmp}/**'])).toEqual([
+					'docs/.hidden/secret.md',
+					'docs/guide/deep/detail.md',
+					'docs/guide/intro.md',
+					'docs/index.md',
+				]);
+			});
+
+			it('matches dot directories with globstar', () => {
+				expect(resolve(['**/secret.md'])).not.toContain('docs/.hidden/secret.md');
+				expect(resolve(['**/*.md'])).toEqual([]);
+			});
+
+			// minimatch 11 evaluates a negated extglob followed by more pattern the
+			// way bash extglob does: `!(public)` may match an empty prefix, so
+			// `!(public)*.md` also matches public-api.md. minimatch 10 kept
+			// public-api.md for the `**/` form, so excludes written that way now
+			// skip more files.
+			it('follows bash semantics for negated extglobs', () => {
+				expect(resolve(['**/!(intro)*.md'])).toEqual([]);
+				expect(resolve(['guide/!(intro).md'])).toEqual([
+					'docs/.hidden/secret.md',
+					'docs/draft/wip.md',
+					'docs/guide/deep/detail.md',
+					'docs/guide/intro.md',
+					'docs/index.md',
+					'docs/tmp/scratch.md',
+				]);
+			});
+
+			it('supports character classes and single-character wildcards', () => {
+				expect(resolve(['guide/[a-i]*.md', 'tm?/*.md'])).toEqual([
+					'docs/.hidden/secret.md',
+					'docs/draft/wip.md',
+					'docs/guide/deep/detail.md',
+					'docs/index.md',
+				]);
+			});
+
+			it('keeps all files when no pattern matches', () => {
+				expect(resolve(['nonexistent/**'])).toHaveLength(6);
+			});
+		});
 	});
 
 	describe('runSourceExecution', () => {

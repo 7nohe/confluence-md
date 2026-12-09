@@ -13,12 +13,14 @@ const mockPut = vi.fn();
 const mockSendStream = vi.fn();
 
 vi.mock('@actions/http-client', () => ({
-	HttpClient: vi.fn().mockImplementation(() => ({
-		get: mockGet,
-		post: mockPost,
-		put: mockPut,
-		sendStream: mockSendStream,
-	})),
+	HttpClient: vi.fn(
+		class {
+			get = mockGet;
+			post = mockPost;
+			put = mockPut;
+			sendStream = mockSendStream;
+		}
+	),
 }));
 
 function createMockResponse(statusCode: number, body: unknown) {

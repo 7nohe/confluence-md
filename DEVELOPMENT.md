@@ -34,6 +34,9 @@ npm run build:action
 
 # CLI only
 npm run build:cli
+
+# Smoke test the bundles (dist/cli and dist/index.js) in dry-run mode
+npm run smoke
 ```
 
 The Action bundle (`dist/index.js` and its runtime companions) is committed so
@@ -88,7 +91,7 @@ npm run typecheck
 ### Run All CI Checks
 
 ```bash
-# Runs Biome → TypeCheck → Test → Build sequentially
+# Runs Biome → TypeCheck → Test → Build → Smoke sequentially
 npm run ci
 ```
 

@@ -12,6 +12,9 @@ A GitHub Action and CLI tool that converts Markdown (GFM) files to Confluence Cl
 # Build (bundles Action to dist/, CLI to dist/cli/)
 npm run build
 
+# Smoke test the built bundles in dry-run mode (run after build)
+npm run smoke
+
 # Run tests
 npm test
 
