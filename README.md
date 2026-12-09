@@ -1,10 +1,13 @@
 # Markdown to Confluence
 
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-Confluence%20MD-blue?logo=github)](https://github.com/marketplace/actions/confluence-md)
+[![Documentation](https://img.shields.io/badge/docs-7nohe.github.io-blue)](https://7nohe.github.io/confluence-md/)
 
 Convert Markdown (GFM) to Confluence Cloud storage format and update an existing page.
 
 Available as both a **GitHub Action** and a **CLI tool**.
+
+📖 **Documentation:** https://7nohe.github.io/confluence-md/ (English / 日本語)
 
 ## Features
 - GFM conversion with tables, strikethrough, task list text fallback
