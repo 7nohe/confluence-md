@@ -24,6 +24,7 @@
     "build": "npm run build:action && npm run build:cli",
     "build:action": "ncc build src/main.ts -o dist --source-map --license licenses.txt",
     "build:cli": "ncc build src/cli.ts -o dist/cli --source-map --license licenses.txt",
+    "smoke": "node scripts/smoke-dist.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome lint ./src ./tests",
@@ -33,7 +34,7 @@
     "check": "biome check ./src ./tests",
     "check:fix": "biome check --write ./src ./tests",
     "typecheck": "tsc --noEmit",
-    "ci": "npm run check && npm run typecheck && npm run test && npm run build"
+    "ci": "npm run check && npm run typecheck && npm run test && npm run build && npm run smoke"
   },
   "keywords": [
     "github-action",

@@ -78,3 +78,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Smoke test bundled CLI and Action (dry run)
+        run: npm run smoke
