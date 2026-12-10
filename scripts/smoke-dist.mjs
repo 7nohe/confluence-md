@@ -12,7 +12,7 @@
  * shell settings cannot change the result.
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -188,6 +188,104 @@ try {
 			outputs.page_id === fixturePageId && isContentHash(outputs.content_hash),
 			`${actionOut}\n--- GITHUB_OUTPUT ---\n${raw}`
 		);
+	}
+
+	// Preview: run against scripts/mock-confluence.mjs, a read-only stand-in for
+	// the Confluence API, and check what each fixture would do.
+	fs.cpSync(path.join(root, 'test-fixtures/preview'), path.join(workDir, 'preview'), {
+		recursive: true,
+	});
+	const newPageBefore = fs.readFileSync(path.join(workDir, 'preview/new-page.md'), 'utf-8');
+	const mock = spawn(process.execPath, [path.join(root, 'scripts/mock-confluence.mjs')], {
+		stdio: ['ignore', 'pipe', 'inherit'],
+	});
+	try {
+		const port = await new Promise((resolve, reject) => {
+			let buffered = '';
+			mock.stdout.on('data', (chunk) => {
+				buffered += chunk;
+				const match = /listening (\d+)/.exec(buffered);
+				if (match) resolve(Number(match[1]));
+			});
+			mock.on('exit', (code) => reject(new Error(`mock-confluence exited with ${code}`)));
+		});
+		const mockUrl = `http://127.0.0.1:${port}`;
+		const expected = {
+			'changed.md': { status: 'update', editedInConfluence: false },
+			'edited-in-confluence.md': { status: 'update', editedInConfluence: true },
+			'new-page.md': { status: 'create', editedInConfluence: false },
+			'unchanged.md': { status: 'unchanged', editedInConfluence: false },
+		};
+
+		const previewOut = run(
+			'cli --preview --json',
+			[
+				cliBundle,
+				'preview',
+				'--url',
+				mockUrl,
+				'--email',
+				'test@example.com',
+				'--space-key',
+				'DOCS',
+				'--preview',
+				'--json',
+			],
+			token
+		);
+		if (previewOut !== undefined) {
+			const multi = parseJson(previewOut);
+			const actual = Object.fromEntries(
+				(multi?.results ?? []).map((item) => [
+					path.basename(item.source),
+					{ status: item.preview?.status, editedInConfluence: item.preview?.editedInConfluence },
+				])
+			);
+			check(
+				'cli --preview reports create / update / unchanged / edited-in-Confluence',
+				JSON.stringify(actual, Object.keys(expected).sort()) ===
+					JSON.stringify(expected, Object.keys(expected).sort()) &&
+					multi?.failures?.length === 0,
+				previewOut
+			);
+		}
+
+		const summaryFile = path.join(workDir, 'step-summary.md');
+		const previewOutputFile = path.join(workDir, 'github-output-preview');
+		fs.writeFileSync(summaryFile, '');
+		fs.writeFileSync(previewOutputFile, '');
+		const actionPreviewOut = run('action preview', [actionBundle], {
+			...defaultInputs,
+			INPUT_CONFLUENCE_BASE_URL: mockUrl,
+			INPUT_EMAIL: 'test@example.com',
+			INPUT_API_TOKEN: 'dummy-token',
+			INPUT_SOURCE: 'preview',
+			INPUT_SPACE_KEY: 'DOCS',
+			INPUT_PREVIEW: 'true',
+			GITHUB_OUTPUT: previewOutputFile,
+			GITHUB_STEP_SUMMARY: summaryFile,
+		});
+		if (actionPreviewOut !== undefined) {
+			const summary = fs.readFileSync(summaryFile, 'utf-8');
+			check(
+				'action preview writes the table to the job summary',
+				summary.includes('### Confluence preview') &&
+					summary.includes('🆕 Will create: 1') &&
+					summary.includes('✏️ Will update: 2') &&
+					summary.includes('✅ No change: 1') &&
+					summary.includes('Last edited in Confluence'),
+				`${actionPreviewOut}\n--- summary ---\n${summary}`
+			);
+		}
+
+		const { writes } = await (await fetch(`${mockUrl}/__writes`)).json();
+		check('preview never writes to Confluence', writes === 0, `writes: ${writes}`);
+		check(
+			'preview leaves frontmatter untouched',
+			fs.readFileSync(path.join(workDir, 'preview/new-page.md'), 'utf-8') === newPageBefore
+		);
+	} finally {
+		mock.kill();
 	}
 } finally {
 	fs.rmSync(workDir, { recursive: true, force: true });

@@ -1,7 +1,19 @@
 name: Test Action
 
 on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'action.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/mock-confluence.mjs'
+      - 'test-fixtures/**'
+      - '.github/workflows/test-action.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test-action:
@@ -9,6 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      # dist/ is only rebuilt in release PRs, so build it to test this branch's code.
+      - name: Build
+        run: |
+          npm ci
+          npm run build
 
       - name: Run confluence-md (dry-run)
         uses: ./
@@ -18,3 +42,50 @@ jobs:
           api_token: 'dummy-token-for-testing'
           source: 'test-fixtures/sample.md'
           dry_run: 'true'
+
+  preview:
+    name: Preview against a mock Confluence
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Start mock Confluence
+        run: |
+          node scripts/mock-confluence.mjs --port 8787 > mock.log 2>&1 &
+          for _ in $(seq 1 30); do
+            grep -q listening mock.log && exit 0
+            sleep 1
+          done
+          cat mock.log
+          exit 1
+
+      - name: Run confluence-md (preview)
+        id: preview
+        uses: ./
+        with:
+          confluence_base_url: 'http://127.0.0.1:8787'
+          email: 'test@example.com'
+          api_token: 'dummy-token-for-testing'
+          source: 'test-fixtures/preview'
+          space_key: 'DOCS'
+          preview: 'true'
+
+      - name: Check that preview wrote nothing
+        run: |
+          writes=$(curl -fsS http://127.0.0.1:8787/__writes | jq .writes)
+          test "$writes" = 0
+          git diff --exit-code -- test-fixtures/

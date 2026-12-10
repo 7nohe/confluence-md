@@ -24,6 +24,7 @@ export interface ConfigFile {
 	mermaid_macro?: string;
 	skip_if_unchanged?: boolean;
 	dry_run?: boolean;
+	preview?: boolean;
 	exclude?: string[];
 	notify_watchers?: boolean;
 }

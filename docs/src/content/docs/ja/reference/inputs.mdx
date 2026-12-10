@@ -35,7 +35,10 @@ description: GitHub Actionの全入力パラメータの完全リファレンス
 | 入力 | デフォルト | 説明 |
 |------|-----------|------|
 | `skip_if_unchanged` | `true` | コンテンツハッシュが一致する場合は更新をスキップ |
-| `dry_run` | `false` | 出力を生成するがConfluenceを更新しない |
+| `dry_run` | `false` | 出力を生成するが、Confluenceには接続も更新もしない |
+| `preview` | `false` | Confluenceを読むだけで、公開したら何が変わるかを報告する |
+| `pr_comment` | `true` | PRでの下見のとき、結果をPRのコメントに投稿する |
+| `github_token` | `github.token` | 下見のコメントの投稿に使うトークン |
 | `notify_watchers` | `false` | 受け付けるが現在は無視される |
 
 ### 詳細設定
@@ -73,7 +76,7 @@ page_id: '123456789'
 
 ### skip_if_unchanged
 
-`true`の場合、ActionはConfluenceストレージ形式のSHA256ハッシュを計算し、ページに保存されたハッシュと比較します。一致する場合、更新は実行されません。
+`true`の場合、ActionはConfluenceストレージ形式のSHA256ハッシュを計算し、confluence-mdが前回の更新で版のメッセージに残したハッシュ（`Updated by confluence-md (hash: …)`）と比較します。一致するか、保存されている本文が同じなら、更新は実行されません。タイトルが変わったときは必ず更新します。
 
 不要なバージョンの増加と通知を防ぎます。
 
@@ -85,7 +88,21 @@ page_id: '123456789'
 - ページを更新するAPIコールを行わない
 - 添付ファイルをアップロードしない
 
-設定のテストに便利です。
+設定のテストに便利です。Confluenceに接続しないので、有効な資格情報は要りません。`dry_run`と`preview`の両方を指定したときは`dry_run`が優先されます。
+
+### preview
+
+`true`の場合、ActionはConfluenceを読むだけで、書き込みはしません：
+- 更新先のページ（新しいページなら空間）があるかを確かめる
+- ファイルごとに、公開したらページを新しく作るか、更新するか、変更なしかを報告する（判定は`skip_if_unchanged`と同じ）
+- ページの最新の版がconfluence-md以外で編集されていたら、公開で上書きされることを警告する
+- 結果をジョブのサマリーに書き、PRではPRのコメントにも投稿する（`pr_comment`を参照）
+
+[PRでの下見](../../guides/pr-preview/)も参照してください。
+
+### pr_comment
+
+`pull_request`イベントでの下見のとき、結果をPRのコメントに投稿します。コメントは実行のたびに同じものを書き換えます（`source`ごとに1件）。ジョブに`pull-requests: write`が必要です。投稿できなかったときは警告を出して先に進みます。
 
 ## 例：すべての入力
 
@@ -111,6 +128,8 @@ page_id: '123456789'
     # 動作
     skip_if_unchanged: 'true'
     dry_run: 'false'
+    preview: 'false'
+    pr_comment: 'true'
     notify_watchers: 'false'
 
     # 詳細設定

@@ -63,9 +63,21 @@ inputs:
     required: false
     default: ''
   dry_run:
-    description: 'Build output but do not update Confluence'
+    description: 'Build output but do not contact or update Confluence'
     required: false
     default: 'false'
+  preview:
+    description: 'Read-only preview: read Confluence and report which pages a publish would create, update or leave unchanged, without writing anything. Results go to the job summary and, on pull requests, a PR comment.'
+    required: false
+    default: 'false'
+  pr_comment:
+    description: 'In preview mode on a pull request, post the preview as a PR comment (updated on each run). Requires pull-requests: write.'
+    required: false
+    default: 'true'
+  github_token:
+    description: 'Token used to post the preview comment'
+    required: false
+    default: ${{ github.token }}
   notify_watchers:
     description: 'Accepted but currently ignored'
     required: false

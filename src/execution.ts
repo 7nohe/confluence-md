@@ -148,6 +148,10 @@ async function runMultipleSources(
 				updated: result.outputs.updated,
 				attachmentsUploaded: result.outputs.attachmentsUploaded,
 				contentHash: result.outputs.contentHash,
+				created: result.outputs.created,
+				title: result.outputs.title,
+				imagesCount: result.outputs.imagesCount,
+				preview: result.outputs.preview,
 			});
 		} catch (error) {
 			if (error instanceof PageIdNotFoundError) {
@@ -189,7 +193,7 @@ function maybeWriteBackPageId(
 	markdown: string,
 	displayPath?: string
 ): void {
-	if (!result.outputs.created || !inputs.writePageId || inputs.dryRun) return;
+	if (!result.outputs.created || !inputs.writePageId || inputs.dryRun || inputs.preview) return;
 	const logger = getLogger();
 	const label = displayPath ? `${displayPath} frontmatter` : 'frontmatter';
 	logger.info(`Writing page ID ${result.outputs.pageId} back to ${label}...`);

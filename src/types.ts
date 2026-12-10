@@ -16,6 +16,8 @@ export interface ActionInputs {
 	mermaidMacro: string;
 	skipIfUnchanged: boolean;
 	dryRun: boolean;
+	/** Read-only preview: query Confluence to report what a publish would do, never write. */
+	preview?: boolean;
 	exclude: string[];
 	notifyWatchers: boolean;
 	userAgent: string;
@@ -99,6 +101,28 @@ export interface ActionOutputs {
 	created: boolean;
 	attachmentsUploaded: number;
 	contentHash: string;
+	/** Page title (resolved or current). Not set in dry run. */
+	title?: string;
+	/** Number of images referenced by the Markdown. */
+	imagesCount?: number;
+	/** Set only in preview mode: what a publish would do. */
+	preview?: PreviewInfo;
+}
+
+/** What a publish would do to one page, as determined by a read-only preview. */
+export type PreviewStatus = 'create' | 'update' | 'unchanged';
+
+export interface PreviewInfo {
+	status: PreviewStatus;
+	/** The title differs from the current page title (update only). */
+	titleChanged: boolean;
+	/** Current page title before the publish (update only). */
+	currentTitle?: string;
+	/**
+	 * The latest version of the page was not written by confluence-md, so a
+	 * publish would overwrite edits made in Confluence (update only).
+	 */
+	editedInConfluence: boolean;
 }
 
 export interface ConfluencePageCreate {
@@ -130,6 +154,10 @@ export interface MultiRunItemResult {
 	updated: boolean;
 	attachmentsUploaded: number;
 	contentHash: string;
+	created?: boolean;
+	title?: string;
+	imagesCount?: number;
+	preview?: PreviewInfo;
 }
 
 export interface MultiRunFailure {

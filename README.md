@@ -15,6 +15,7 @@ Available as both a **GitHub Action** and a **CLI tool**.
 - Local image uploads or external image URLs
 - Auto-create new pages with `space_key` (page ID written back to frontmatter)
 - Skip update when content is unchanged
+- Preview in pull requests: see which pages a merge will create or update, posted as a PR comment and job summary
 - Dry run mode to inspect generated storage XML
 - Directory sync for multiple Markdown files
 
@@ -75,7 +76,8 @@ cfmd docs/page.md --dry-run
 --mermaid-macro <name>     Macro name for mermaid fences (match your Confluence Mermaid app)
 --exclude <patterns>       Glob patterns to exclude files (comma-separated)
 --no-skip-unchanged        Update even if content unchanged
---dry-run                  Preview without updating Confluence
+--dry-run                  Convert only; do not contact Confluence
+--preview                  Read Confluence and report what a publish would change, without writing
 --json                     Output results as JSON
 -v, --verbose              Enable verbose output
 -c, --config <path>        Path to config file
@@ -121,7 +123,7 @@ When `source` is a directory:
 If a file has no page ID and `space_key` is provided, a new page is created in that
 space (under `parent_page_id` if set). By default (`write_page_id: true`), the created
 page ID is written back to the file's frontmatter so subsequent runs update the same
-page instead of creating duplicates. Nothing is written in dry-run mode.
+page instead of creating duplicates. Nothing is written in dry-run or preview mode.
 
 ```bash
 npx @7nohe/confluence-md docs/ \
@@ -192,9 +194,47 @@ If frontmatter includes `title`, it is used as the Confluence page title. In sin
 | mermaid_macro | no | mermaid | Macro name emitted for mermaid code fences (match your Confluence Mermaid app) |
 | skip_if_unchanged | no | true | Skip update when storage output is identical |
 | exclude | no | - | Glob patterns to exclude files in directory mode (comma or newline separated) |
-| dry_run | no | false | Build output but do not update Confluence |
+| dry_run | no | false | Build output but do not contact or update Confluence |
+| preview | no | false | Read-only preview: report which pages a publish would create, update or leave unchanged |
+| pr_comment | no | true | In preview mode on a pull request, post the preview as a PR comment |
+| github_token | no | `github.token` | Token used to post the preview comment |
 | notify_watchers | no | false | Accepted but currently ignored |
 | user_agent | no | confluence-md | HTTP user agent |
+
+## Preview in pull requests
+
+Run the action with `preview: true` on pull requests to see what merging will do before anything changes in Confluence. Preview only reads Confluence: it checks that each target page or space exists, then reports per file whether a publish would **create**, **update** or **leave unchanged** the page. It also warns when the latest version of a page was edited in Confluence, because publishing would overwrite those edits.
+
+The result goes to the job summary and, on pull requests, to a single PR comment that is updated on every push.
+
+```yaml
+name: Confluence preview
+on:
+  pull_request:
+    paths: ['docs/**']
+
+permissions:
+  contents: read
+  pull-requests: write # to post the preview comment
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: 7nohe/confluence-md@v0
+        with:
+          confluence_base_url: https://example.atlassian.net
+          email: ${{ secrets.CONFLUENCE_EMAIL }}
+          api_token: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          source: docs/
+          space_key: DOCS
+          preview: 'true'
+```
+
+Pull requests from forks don't receive repository secrets, so preview can't run for them. Don't switch to `pull_request_target` to work around this: it would run the fork's code with your secrets.
+
+Publishing runs (`preview` off) also write a table of created and updated pages, with links, to the job summary.
 
 ## GitHub Action Outputs
 
