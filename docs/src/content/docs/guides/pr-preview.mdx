@@ -1,0 +1,79 @@
+---
+title: Preview in Pull Requests
+description: See which Confluence pages a merge will create or update, right in the pull request.
+---
+
+With `preview: true`, confluence-md reads Confluence and reports what publishing would do, without changing anything. Run it on pull requests so reviewers can see the effect on Confluence before merging, then publish on `main` as usual.
+
+## What the preview shows
+
+For each Markdown file, the preview reports one of:
+
+| Result | Meaning |
+|--------|---------|
+| 🆕 Will create | The file has no page ID and `space_key` is set, so a new page will be created |
+| ✏️ Will update | The content or title differs from the current page |
+| ✅ No change | The page already matches; publishing will skip it |
+| ⏭️ Skipped | The file has no page ID and no `space_key` |
+| ❌ Failed | The target page or space could not be read (for example, a wrong page ID or missing permission) |
+
+It also notes title changes, the number of images, and warns when **the latest version of a page was edited in Confluence**: publishing replaces the page body, so those edits would be lost.
+
+"No change" uses the same rule as publishing: the content hash that confluence-md records in the version message of each update (see [`skip_if_unchanged`](../../reference/inputs/#skip_if_unchanged)).
+
+## Where the result appears
+
+- **Job summary**: always, as a table with links to the pages.
+- **Pull request comment**: on `pull_request` events. confluence-md keeps a single comment per `source` and updates it on every push, so the conversation doesn't fill up with bot comments. Turn it off with `pr_comment: 'false'`.
+
+## Example workflow
+
+Preview on pull requests and publish on `main`:
+
+```yaml
+name: Confluence
+on:
+  pull_request:
+    paths: ['docs/**']
+  push:
+    branches: [main]
+    paths: ['docs/**']
+
+permissions:
+  contents: write       # publishing writes new page IDs back to frontmatter
+  pull-requests: write  # preview posts a PR comment
+
+jobs:
+  confluence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: 7nohe/confluence-md@v0
+        with:
+          confluence_base_url: https://example.atlassian.net
+          email: ${{ secrets.CONFLUENCE_EMAIL }}
+          api_token: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          source: docs/
+          space_key: DOCS
+          preview: ${{ github.event_name == 'pull_request' }}
+```
+
+If new pages are created on `main`, commit the page IDs written back to frontmatter, for example with a step that runs `git commit` and `git push` after the action.
+
+## Things to know
+
+- **Forks**: pull requests from forks don't receive repository secrets, so the preview can't read Confluence for them. Don't use `pull_request_target` to work around this; it runs the fork's code with your secrets.
+- **Permissions**: posting the comment needs `pull-requests: write`. Without it, the action logs a warning and the preview still appears in the job summary.
+- **Read-only**: preview never creates or updates pages, never uploads attachments, and never writes page IDs back to frontmatter.
+- **dry_run vs. preview**: `dry_run` only converts Markdown and never contacts Confluence. `preview` reads Confluence to tell you what would change. If both are set, `dry_run` wins.
+
+## CLI
+
+The CLI has the same mode:
+
+```bash
+npx @7nohe/confluence-md docs/ --space-key DOCS --preview
+```
+
+Add `--json` to get each file's `preview` result as JSON.

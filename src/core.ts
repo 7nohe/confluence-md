@@ -11,7 +11,67 @@ import { buildPageUrl, createPage, getPage, resolveSpaceId, updatePage } from '.
 import { convertMarkdown } from './converter';
 import { extractFirstH1, getTitleFromFrontmatter } from './frontmatter';
 import { getLogger } from './logger';
-import type { ActionInputs, ActionOutputs, ImageReference, PageTarget } from './types';
+import type {
+	ActionInputs,
+	ActionOutputs,
+	ConfluencePage,
+	ImageReference,
+	PageTarget,
+	PreviewInfo,
+} from './types';
+
+/** Prefix of the version message confluence-md writes on every update. */
+const VERSION_MESSAGE_PREFIX = 'Updated by confluence-md';
+const VERSION_MESSAGE_HASH = /^Updated by confluence-md \(hash: ([0-9a-f]+)\)/;
+
+export function buildVersionMessage(contentHash: string): string {
+	return `${VERSION_MESSAGE_PREFIX} (hash: ${contentHash})`;
+}
+
+export interface PageUpdateDecision {
+	/** Whether a publish writes a new version of the page. */
+	update: boolean;
+	title: string;
+	titleChanged: boolean;
+	/** The latest version was not written by confluence-md (see PreviewInfo). */
+	editedInConfluence: boolean;
+}
+
+/**
+ * Decide whether publishing `storage` to `page` writes a new version.
+ *
+ * Shared by publish and preview so both make the same call. The content is
+ * unchanged when the latest version message carries the same content hash
+ * (Confluence may re-serialize stored XML, so the hash is the reliable signal)
+ * or when the stored body is byte-identical. A title change always updates,
+ * and `skipIfUnchanged: false` always updates.
+ */
+export function decidePageUpdate(
+	page: ConfluencePage,
+	options: {
+		storage: string;
+		contentHash: string;
+		titleOverride?: string;
+		skipIfUnchanged: boolean;
+	}
+): PageUpdateDecision {
+	const title = options.titleOverride || page.title;
+	const titleChanged = title !== page.title;
+	const message = page.version.message || '';
+	const lastHash = VERSION_MESSAGE_HASH.exec(message)?.[1];
+	const currentStorage = page.body?.storage?.value || '';
+	const contentUnchanged = lastHash === options.contentHash || currentStorage === options.storage;
+	// Version 1 has no message even when confluence-md created the page, so only
+	// later versions can tell that someone else made the latest edit.
+	const editedInConfluence = page.version.number > 1 && !message.startsWith(VERSION_MESSAGE_PREFIX);
+
+	return {
+		update: !options.skipIfUnchanged || !contentUnchanged || titleChanged,
+		title,
+		titleChanged,
+		editedInConfluence,
+	};
+}
 
 export interface RunOptions {
 	inputs: ActionInputs;
@@ -101,6 +161,10 @@ export async function runConversion(options: RunOptions): Promise<RunResult> {
 
 	const ctx: ConversionContext = { client, inputs, storage, images, contentHash };
 
+	if (inputs.preview) {
+		return runPreview(ctx, frontmatter, markdownContent, pageTarget);
+	}
+
 	if (pageTarget.mode === 'create') {
 		return runCreateMode(ctx, frontmatter, markdownContent, pageTarget);
 	}
@@ -146,6 +210,89 @@ function runDryRun(
 	return { outputs, storage, imagesCount };
 }
 
+/**
+ * Read-only preview: report what a publish would do without writing anything.
+ * Reads the target page (update) or resolves the space (create), so missing
+ * pages, spaces and permissions surface in the pull request rather than after
+ * the merge.
+ */
+async function runPreview(
+	ctx: ConversionContext,
+	frontmatter: Record<string, unknown>,
+	markdownContent: string,
+	pageTarget: PageTarget
+): Promise<RunResult> {
+	const logger = getLogger();
+	const { client, inputs, storage, images, contentHash } = ctx;
+	logger.info('Preview mode - reading Confluence only, no changes will be made.');
+
+	if (pageTarget.mode === 'create') {
+		const title = resolveTitle(inputs, frontmatter, markdownContent);
+		await resolveSpaceId(client, pageTarget.spaceKey);
+		const preview: PreviewInfo = {
+			status: 'create',
+			titleChanged: false,
+			editedInConfluence: false,
+		};
+		logger.info(`Would create page "${title}" in space ${pageTarget.spaceKey}.`);
+		return {
+			outputs: {
+				pageUrl: '',
+				pageId: '',
+				version: 0,
+				updated: false,
+				created: false,
+				attachmentsUploaded: 0,
+				contentHash,
+				title,
+				imagesCount: images.length,
+				preview,
+			},
+			imagesCount: images.length,
+		};
+	}
+
+	const currentPage = await getPage(client, pageTarget.pageId);
+	const decision = decidePageUpdate(currentPage, {
+		storage,
+		contentHash,
+		titleOverride: inputs.titleOverride,
+		skipIfUnchanged: inputs.skipIfUnchanged,
+	});
+	const preview: PreviewInfo = {
+		status: decision.update ? 'update' : 'unchanged',
+		titleChanged: decision.titleChanged,
+		currentTitle: currentPage.title,
+		editedInConfluence: decision.update && decision.editedInConfluence,
+	};
+	logger.info(
+		decision.update
+			? `Would update page ${pageTarget.pageId} to version ${currentPage.version.number + 1}.`
+			: `Page ${pageTarget.pageId} is unchanged.`
+	);
+	if (preview.editedInConfluence) {
+		logger.warning(
+			`Page ${pageTarget.pageId} was last edited outside confluence-md; publishing will overwrite those edits.`
+		);
+	}
+
+	return {
+		outputs: {
+			pageUrl: buildPageUrl(inputs.confluenceBaseUrl, currentPage),
+			pageId: pageTarget.pageId,
+			version: currentPage.version.number,
+			updated: false,
+			created: false,
+			attachmentsUploaded: 0,
+			contentHash,
+			title: decision.title,
+			imagesCount: images.length,
+			preview,
+		},
+		imagesCount: images.length,
+	};
+}
+
 async function runCreateMode(
 	ctx: ConversionContext,
 	frontmatter: Record<string, unknown>,
@@ -175,6 +322,8 @@ async function runCreateMode(
 		created: true,
 		attachmentsUploaded,
 		contentHash,
+		title,
+		imagesCount: images.length,
 	};
 
 	return { outputs, imagesCount: images.length };
@@ -187,27 +336,27 @@ async function runUpdateMode(ctx: ConversionContext, pageId: string): Promise<Ru
 	logger.info('Fetching current page...');
 	const currentPage = await getPage(client, pageId);
 	const currentVersion = currentPage.version.number;
-	const title = inputs.titleOverride || currentPage.title;
-	const titleChanged = title !== currentPage.title;
-
-	let updated = false;
+	const decision = decidePageUpdate(currentPage, {
+		storage,
+		contentHash,
+		titleOverride: inputs.titleOverride,
+		skipIfUnchanged: inputs.skipIfUnchanged,
+	});
+	const { title, update: updated } = decision;
 	let attachmentsUploaded = 0;
-
-	if (inputs.skipIfUnchanged) {
-		const currentStorage = currentPage.body?.storage?.value || '';
-		if (currentStorage === storage && !titleChanged) {
-			logger.info('Content unchanged, skipping update.');
-		} else {
-			updated = true;
-		}
-	} else {
-		updated = true;
-	}
 
 	if (updated) {
 		attachmentsUploaded = await uploadImagesIfAny(client, pageId, images, inputs.attachmentsBase);
-		const versionMessage = `Updated by confluence-md (hash: ${contentHash})`;
-		await updatePage(client, pageId, title, storage, currentVersion, versionMessage);
+		await updatePage(
+			client,
+			pageId,
+			title,
+			storage,
+			currentVersion,
+			buildVersionMessage(contentHash)
+		);
+	} else {
+		logger.info('Content unchanged, skipping update.');
 	}
 
 	const pageUrl = buildPageUrl(inputs.confluenceBaseUrl, currentPage);
@@ -221,6 +370,8 @@ async function runUpdateMode(ctx: ConversionContext, pageId: string): Promise<Ru
 		created: false,
 		attachmentsUploaded,
 		contentHash,
+		title,
+		imagesCount: images.length,
 	};
 
 	return { outputs, imagesCount: images.length };

@@ -2,12 +2,19 @@ import * as fs from 'node:fs';
 import * as core from '@actions/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { runSourceExecution } from '../src/execution';
-import { getInputs } from '../src/inputs';
+import {
+	appendJobSummary,
+	GitHubApiError,
+	getPullRequestContext,
+	upsertPullRequestComment,
+} from '../src/github';
+import { getInputs, getReportingInputs } from '../src/inputs';
 import type { ActionInputs, ActionOutputs, MultiRunResult } from '../src/types';
 
 vi.mock('node:fs');
 vi.mock('@actions/core', () => ({
 	info: vi.fn(),
+	warning: vi.fn(),
 	setOutput: vi.fn(),
 	setFailed: vi.fn(),
 }));
@@ -28,6 +35,13 @@ vi.mock('../src/logger', () => ({
 }));
 vi.mock('../src/inputs', () => ({
 	getInputs: vi.fn(),
+	getReportingInputs: vi.fn(() => ({ prComment: true, githubToken: 'gh-token' })),
+}));
+vi.mock('../src/github', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../src/github')>()),
+	appendJobSummary: vi.fn(),
+	getPullRequestContext: vi.fn(),
+	upsertPullRequestComment: vi.fn(),
 }));
 vi.mock('../src/execution', () => ({
 	runSourceExecution: vi.fn(),
@@ -246,6 +260,102 @@ describe('main.ts', () => {
 
 			expect(core.setFailed).toHaveBeenCalledWith('API exploded');
 			expect(core.setOutput).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('reporting', () => {
+		const previewOutputs = {
+			...singleOutputs,
+			updated: false,
+			title: 'Page',
+			preview: { status: 'update' as const, titleChanged: false, editedInConfluence: false },
+		};
+		const prContext = { apiUrl: 'https://api.github.com', owner: 'o', repo: 'r', number: 3 };
+
+		beforeEach(() => {
+			vi.mocked(getReportingInputs).mockReturnValue({ prComment: true, githubToken: 'gh-token' });
+			vi.mocked(getPullRequestContext).mockReturnValue(prContext);
+			vi.mocked(upsertPullRequestComment).mockResolvedValue({ action: 'created', id: 1 });
+		});
+
+		it('writes publish results to the job summary without commenting', async () => {
+			vi.mocked(runSourceExecution).mockResolvedValue({
+				mode: 'single',
+				result: { outputs: { ...singleOutputs, title: 'Page' } },
+			});
+
+			await runMain();
+
+			expect(appendJobSummary).toHaveBeenCalledWith(
+				expect.stringContaining('### Confluence publish results')
+			);
+			expect(upsertPullRequestComment).not.toHaveBeenCalled();
+		});
+
+		it('posts the preview to the job summary and a sticky PR comment', async () => {
+			vi.mocked(getInputs).mockReturnValue({ ...baseInputs, preview: true });
+			vi.mocked(runSourceExecution).mockResolvedValue({
+				mode: 'single',
+				result: { outputs: previewOutputs },
+			});
+
+			await runMain();
+			await vi.waitFor(() => expect(upsertPullRequestComment).toHaveBeenCalled());
+
+			expect(appendJobSummary).toHaveBeenCalledWith(expect.stringContaining('✏️ Will update'));
+			expect(upsertPullRequestComment).toHaveBeenCalledWith(
+				prContext,
+				'gh-token',
+				'<!-- confluence-md-preview source="docs/page.md" -->',
+				expect.stringContaining('### Confluence preview')
+			);
+			expect(core.setFailed).not.toHaveBeenCalled();
+		});
+
+		it('only warns when the comment cannot be posted', async () => {
+			vi.mocked(getInputs).mockReturnValue({ ...baseInputs, preview: true });
+			vi.mocked(runSourceExecution).mockResolvedValue({
+				mode: 'single',
+				result: { outputs: previewOutputs },
+			});
+			vi.mocked(upsertPullRequestComment).mockRejectedValue(new GitHubApiError(403, 'Forbidden'));
+
+			await runMain();
+			await vi.waitFor(() => expect(core.warning).toHaveBeenCalled());
+
+			expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('pull-requests: write'));
+			expect(core.setFailed).not.toHaveBeenCalled();
+		});
+
+		it('skips the comment when pr_comment is false or outside a pull request', async () => {
+			vi.mocked(getInputs).mockReturnValue({ ...baseInputs, preview: true });
+			vi.mocked(runSourceExecution).mockResolvedValue({
+				mode: 'single',
+				result: { outputs: previewOutputs },
+			});
+			vi.mocked(getReportingInputs).mockReturnValue({ prComment: false, githubToken: 'gh-token' });
+			await runMain();
+			expect(upsertPullRequestComment).not.toHaveBeenCalled();
+
+			vi.mocked(getReportingInputs).mockReturnValue({ prComment: true, githubToken: 'gh-token' });
+			vi.mocked(getPullRequestContext).mockReturnValue(undefined);
+			vi.clearAllMocks();
+			vi.mocked(fs.existsSync).mockReturnValue(true);
+			await runMain();
+			expect(upsertPullRequestComment).not.toHaveBeenCalled();
+		});
+
+		it('lets dry_run win over preview and reports nothing', async () => {
+			vi.mocked(getInputs).mockReturnValue({ ...baseInputs, dryRun: true, preview: true });
+			vi.mocked(runSourceExecution).mockResolvedValue({
+				mode: 'single',
+				result: { outputs: singleOutputs },
+			});
+
+			await runMain();
+
+			expect(vi.mocked(runSourceExecution).mock.calls[0][0].preview).toBe(false);
+			expect(appendJobSummary).not.toHaveBeenCalled();
 		});
 	});
 });

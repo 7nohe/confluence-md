@@ -17,6 +17,8 @@ export function formatJsonOutput(outputs: ActionOutputs): string {
 			created: outputs.created,
 			attachmentsUploaded: outputs.attachmentsUploaded,
 			contentHash: outputs.contentHash,
+			...(outputs.title !== undefined ? { title: outputs.title } : {}),
+			...(outputs.preview ? { preview: outputs.preview } : {}),
 		},
 		null,
 		2

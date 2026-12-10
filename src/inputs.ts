@@ -27,6 +27,7 @@ export function getInputs(): ActionInputs {
 		mermaidMacro: core.getInput('mermaid_macro') || 'mermaid',
 		skipIfUnchanged: core.getBooleanInput('skip_if_unchanged'),
 		dryRun: core.getBooleanInput('dry_run'),
+		preview: core.getBooleanInput('preview'),
 		notifyWatchers: core.getBooleanInput('notify_watchers'),
 		userAgent: core.getInput('user_agent') || 'confluence-md',
 	};
@@ -35,6 +36,25 @@ export function getInputs(): ActionInputs {
 	core.setSecret(inputs.apiToken);
 
 	return inputs;
+}
+
+/**
+ * Action-only inputs that control how results are reported on GitHub.
+ */
+export interface ReportingInputs {
+	prComment: boolean;
+	githubToken: string;
+}
+
+export function getReportingInputs(): ReportingInputs {
+	const githubToken = core.getInput('github_token');
+	if (githubToken) {
+		core.setSecret(githubToken);
+	}
+	return {
+		prComment: core.getInput('pr_comment') !== 'false',
+		githubToken,
+	};
 }
 
 function normalizeBaseUrl(url: string): string {
@@ -103,6 +123,7 @@ export interface RawInputs {
 	mermaidMacro?: string;
 	skipIfUnchanged?: boolean;
 	dryRun?: boolean;
+	preview?: boolean;
 	exclude?: string[] | string;
 	notifyWatchers?: boolean;
 	userAgent?: string;
@@ -133,6 +154,7 @@ export function createInputsFromRaw(raw: RawInputs): ActionInputs {
 		mermaidMacro: raw.mermaidMacro || 'mermaid',
 		skipIfUnchanged: raw.skipIfUnchanged ?? true,
 		dryRun: raw.dryRun ?? false,
+		preview: raw.preview ?? false,
 		notifyWatchers: raw.notifyWatchers ?? false,
 		userAgent: raw.userAgent || 'confluence-md-cli',
 	};

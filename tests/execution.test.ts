@@ -398,6 +398,7 @@ describe('execution.ts', () => {
 					updated: true,
 					attachmentsUploaded: 1,
 					contentHash: 'hash123',
+					created: false,
 				},
 			]);
 			expect(result.result.failures).toEqual([]);

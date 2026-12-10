@@ -35,7 +35,10 @@ description: Complete reference of all input parameters for the GitHub Action.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `skip_if_unchanged` | `true` | Skip update when content hash matches |
-| `dry_run` | `false` | Generate output but don't update Confluence |
+| `dry_run` | `false` | Generate output but don't contact or update Confluence |
+| `preview` | `false` | Read Confluence and report what a publish would change, without writing |
+| `pr_comment` | `true` | In preview mode on a pull request, post the preview as a PR comment |
+| `github_token` | `github.token` | Token used to post the preview comment |
 | `notify_watchers` | `false` | Accepted but currently ignored |
 
 ### Advanced
@@ -73,7 +76,7 @@ Controls how images are handled:
 
 ### skip_if_unchanged
 
-When `true`, the action computes a SHA256 hash of the generated Confluence storage format and compares it with a hash stored in the page. If they match, no update is performed.
+When `true`, the action computes a SHA256 hash of the generated Confluence storage format and compares it with the hash that confluence-md recorded in the version message of its last update (`Updated by confluence-md (hash: …)`). If they match, or the stored body is identical, no update is performed. A title change always updates the page.
 
 This prevents unnecessary version increments and notifications.
 
@@ -85,7 +88,21 @@ When `true`, the action:
 - Does NOT make any API calls to update the page
 - Does NOT upload attachments
 
-Useful for testing your configuration.
+Useful for testing your configuration. Because dry run never contacts Confluence, it needs no valid credentials. If both `dry_run` and `preview` are set, `dry_run` wins.
+
+### preview
+
+When `true`, the action reads Confluence but never writes to it:
+- Checks that each target page (or, for new pages, the space) exists
+- Reports per file whether a publish would create, update or leave the page unchanged, using the same rules as `skip_if_unchanged`
+- Warns when the latest version of a page was not written by confluence-md, because publishing would overwrite those edits
+- Writes the result to the job summary and, on pull requests, to a PR comment (see `pr_comment`)
+
+See [Preview in Pull Requests](../../guides/pr-preview/).
+
+### pr_comment
+
+In preview mode on a `pull_request` event, posts the preview as a PR comment. The same comment is updated on every run (one comment per `source`). The job needs `pull-requests: write`; if posting fails, the action logs a warning and carries on.
 
 ## Example: All Inputs
 
@@ -111,6 +128,8 @@ Useful for testing your configuration.
     # Behavior
     skip_if_unchanged: 'true'
     dry_run: 'false'
+    preview: 'false'
+    pr_comment: 'true'
     notify_watchers: 'false'
 
     # Advanced

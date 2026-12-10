@@ -20,6 +20,7 @@ import {
 import { runSourceExecution } from './execution';
 import { createInputsFromRaw } from './inputs';
 import { createConsoleLogger, createSilentLogger, setLogger } from './logger';
+import { buildReport, renderText } from './report';
 
 /**
  * CLI options interface
@@ -38,6 +39,7 @@ interface CliOptions {
 	mermaidMacro?: string;
 	skipUnchanged?: boolean;
 	dryRun?: boolean;
+	preview?: boolean;
 	exclude?: string;
 	json?: boolean;
 	verbose?: boolean;
@@ -67,7 +69,8 @@ program
 	)
 	.option('--exclude <patterns>', 'Glob patterns to exclude files (comma-separated)')
 	.option('--no-skip-unchanged', 'Update even if content unchanged')
-	.option('--dry-run', 'Preview without updating Confluence')
+	.option('--dry-run', 'Convert only; do not contact Confluence')
+	.option('--preview', 'Read Confluence and report what a publish would change, without writing')
 	.option('--json', 'Output results as JSON')
 	.option('-v, --verbose', 'Enable verbose output')
 	.option('-c, --config <path>', 'Path to config file')
@@ -129,6 +132,7 @@ async function runCli(source: string, options: CliOptions): Promise<void> {
 		mermaidMacro: options.mermaidMacro || config?.mermaid_macro,
 		skipIfUnchanged: options.skipUnchanged ?? config?.skip_if_unchanged,
 		dryRun: options.dryRun ?? config?.dry_run,
+		preview: options.preview ?? config?.preview,
 		notifyWatchers: config?.notify_watchers,
 	});
 
@@ -136,8 +140,28 @@ async function runCli(source: string, options: CliOptions): Promise<void> {
 		console.log(`Converting ${source}...`);
 	}
 
+	if (inputs.dryRun && inputs.preview) {
+		inputs.preview = false;
+		if (!options.json) {
+			console.warn('Both --dry-run and --preview are set; --dry-run wins.');
+		}
+	}
+
 	const execution = await runSourceExecution(inputs);
-	outputResults(execution, options, inputs.dryRun);
+	if (inputs.preview) {
+		if (options.json) {
+			console.log(
+				execution.mode === 'single'
+					? formatJsonOutput(execution.result.outputs)
+					: formatMultiRunJsonOutput(execution.result)
+			);
+		} else {
+			console.log('');
+			console.log(renderText(buildReport(execution, { preview: true, source })));
+		}
+	} else {
+		outputResults(execution, options, inputs.dryRun);
+	}
 
 	if (execution.mode === 'multi' && execution.result.failures.length > 0) {
 		process.exit(1);

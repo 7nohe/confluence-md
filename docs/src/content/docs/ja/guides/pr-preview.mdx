@@ -1,0 +1,79 @@
+---
+title: PRでの下見
+description: マージするとConfluenceのどのページが作られ、どのページが更新されるかを、PRの上で確かめます。
+---
+
+`preview: true`にすると、confluence-mdはConfluenceを読むだけで、公開したら何が起きるかを報告します。何も変更しません。PRで動かせば、レビューする人はマージする前にConfluenceへの影響を確かめられます。公開は、これまでどおり`main`で行います。
+
+## 下見でわかること
+
+Markdownのファイルごとに、次のどれかを報告します。
+
+| 結果 | 意味 |
+|------|------|
+| 🆕 Will create | ページIDがなく、`space_key`が指定されているので、新しいページを作る |
+| ✏️ Will update | 本文かタイトルが今のページと違う |
+| ✅ No change | ページはすでに同じ内容で、公開しても更新しない |
+| ⏭️ Skipped | ページIDも`space_key`もない |
+| ❌ Failed | 更新先のページや空間を読めなかった（ページIDの間違い、権限がない、など） |
+
+タイトルの変更と画像の数も書き添えます。また、**ページの最新の版がConfluenceで編集されていた**ときは警告します。公開するとページの本文が置き換わるので、その編集は消えてしまうためです。
+
+「変更なし」の判定は、公開のときと同じです。confluence-mdが更新のたびに版のメッセージに残すハッシュを使います（[`skip_if_unchanged`](../../reference/inputs/#skip_if_unchanged)を参照）。
+
+## 結果が出る場所
+
+- **ジョブのサマリー**：いつも、ページへのリンク付きの表で出ます。
+- **PRのコメント**：`pull_request`イベントのときに出ます。コメントは`source`ごとに1件だけで、pushのたびに同じコメントを書き換えるので、PRがbotのコメントで埋まりません。`pr_comment: 'false'`で止められます。
+
+## ワークフローの例
+
+PRでは下見をし、`main`では公開します。
+
+```yaml
+name: Confluence
+on:
+  pull_request:
+    paths: ['docs/**']
+  push:
+    branches: [main]
+    paths: ['docs/**']
+
+permissions:
+  contents: write       # 公開で、新しいページのIDをfrontmatterに書き戻すため
+  pull-requests: write  # 下見で、PRにコメントするため
+
+jobs:
+  confluence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: 7nohe/confluence-md@v0
+        with:
+          confluence_base_url: https://example.atlassian.net
+          email: ${{ secrets.CONFLUENCE_EMAIL }}
+          api_token: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          source: docs/
+          space_key: DOCS
+          preview: ${{ github.event_name == 'pull_request' }}
+```
+
+`main`で新しいページを作ったときは、frontmatterに書き戻されたページIDをコミットしてください。たとえば、Actionの後に`git commit`と`git push`をするステップを置きます。
+
+## 知っておくこと
+
+- **フォーク**：フォークからのPRにはリポジトリのsecretsが渡らないので、下見はConfluenceを読めません。回避のために`pull_request_target`を使わないでください。フォークのコードがあなたのsecretsで動いてしまいます。
+- **権限**：コメントの投稿には`pull-requests: write`が要ります。ないときは警告を出し、下見はジョブのサマリーにだけ出ます。
+- **読むだけ**：下見はページを作りも更新もせず、添付ファイルもアップロードせず、frontmatterにページIDを書き戻しもしません。
+- **dry_runとの違い**：`dry_run`はMarkdownを変換するだけで、Confluenceには接続しません。`preview`はConfluenceを読んで、何が変わるかを教えます。両方を指定したときは`dry_run`が優先されます。
+
+## CLI
+
+CLIにも同じモードがあります。
+
+```bash
+npx @7nohe/confluence-md docs/ --space-key DOCS --preview
+```
+
+`--json`を付けると、ファイルごとの`preview`の結果をJSONで受け取れます。
